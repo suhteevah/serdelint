@@ -1,0 +1,41 @@
+# SerdeLint -- lefthook configuration
+# Installed by: serdelint hooks install
+# Documentation: https://serdelint.pages.dev/docs/hooks
+#
+# This configuration integrates SerdeLint with git hooks via lefthook.
+# Pre-commit: scans staged files for serialization issues (blocks on critical/high)
+# Pre-push: runs full scan of the working tree before push
+
+pre-commit:
+  parallel: true
+  commands:
+    serdelint-check:
+      run: |
+        SERDELINT_SKILL_DIR="${SERDELINT_SKILL_DIR:-$HOME/.openclaw/skills/serdelint}"
+        if [[ -f "$SERDELINT_SKILL_DIR/scripts/analyzer.sh" ]]; then
+          source "$SERDELINT_SKILL_DIR/scripts/patterns.sh"
+          source "$SERDELINT_SKILL_DIR/scripts/analyzer.sh"
+          hook_serdelint_check
+        else
+          echo "[SerdeLint] Skill not found at $SERDELINT_SKILL_DIR -- skipping scan"
+        fi
+      fail_text: |
+        Serialization issues detected in staged files!
+        Run 'serdelint scan' to see details.
+        Or 'git commit --no-verify' to skip (NOT recommended).
+
+pre-push:
+  parallel: true
+  commands:
+    serdelint-full-scan:
+      run: |
+        SERDELINT_SKILL_DIR="${SERDELINT_SKILL_DIR:-$HOME/.openclaw/skills/serdelint}"
+        if [[ -f "$SERDELINT_SKILL_DIR/scripts/dispatcher.sh" ]]; then
+          bash "$SERDELINT_SKILL_DIR/scripts/dispatcher.sh" --path . --format text
+        else
+          echo "[SerdeLint] Skill not found at $SERDELINT_SKILL_DIR -- skipping scan"
+        fi
+      fail_text: |
+        SerdeLint detected serialization quality issues in your codebase.
+        Run 'serdelint scan --verbose' for detailed findings.
+        Fix critical/high issues before pushing.
